@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تطبيق النوري للمحاسبة - AIS</title>
+    <style>
+        :root { --primary: #2c3e50; --accent: #3498db; --success: #27ae60; --danger: #c0392b; --bg: #f4f7f6; }
+        body { font-family: 'Arial', sans-serif; background-color: var(--bg); margin: 0; padding: 15px; }
+        .container { max-width: 900px; margin: auto; background: white; padding: 20px; border-radius: 15px; box-shadow: 0 5px 20px rgba(0,0,0,0.1); }
+        header { text-align: center; border-bottom: 3px solid var(--primary); margin-bottom: 20px; padding-bottom: 10px; }
+        h1 { color: var(--primary); margin: 0; font-size: 24px; }
+        .card { border: 1px solid #ddd; border-radius: 8px; padding: 15px; margin-bottom: 20px; }
+        table { width: 100%; border-collapse: collapse; margin-bottom: 15px; font-size: 14px; }
+        th, td { border: 1px solid #eee; padding: 10px; text-align: center; }
+        th { background: var(--primary); color: white; }
+        input, select { width: 90%; padding: 8px; border: 1px solid #ccc; border-radius: 5px; text-align: center; }
+        .btn { border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; font-weight: bold; width: 100%; }
+        .btn-add { background: var(--accent); color: white; margin-bottom: 10px; }
+        .btn-post { background: var(--success); color: white; font-size: 16px; }
+        .status-box { background: #eee; padding: 15px; border-radius: 8px; display: flex; justify-content: space-between; font-weight: bold; margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <h1>تطبيق النوري التعليمي (AIS)</h1>
+        <p>جامعة السودان للعلوم والتكنولوجيا</p>
+    </header>
+    <div class="card">
+        <table id="journalTable">
+            <thead><tr><th>الحساب</th><th>مدين</th><th>دائن</th><th>-</th></tr></thead>
+            <tbody id="entryRows"></tbody>
+        </table>
+        <button class="btn btn-add" onclick="addNewRow()">+ إضافة حساب</button>
+        <div class="status-box">
+            <div id="balanceStatus">الحالة: القيد متوازن ✅</div>
+            <div>الفرق: <span id="diffAmount">0</span></div>
+        </div>
+        <button class="btn btn-post" onclick="postToLedger()">ترحيل العملية للأستاذ العام</button>
+    </div>
+    <div class="card">
+        <table id="ledgerTable">
+            <thead><tr><th>اسم الحساب</th><th>مدين</th><th>دائن</th><th>الرصيد</th></tr></thead>
+            <tbody id="ledgerRows"></tbody>
+        </table>
+    </div>
+</div>
+<script>
+    const chart = [{id:1,name:"الصندوق"},{id:2,name:"البنك"},{id:3,name:"المبيعات"},{id:4,name:"المشتريات"},{id:5,name:"رأس المال"}];
+    let ledger = {};
+    function addNewRow() {
+        const tbody = document.getElementById('entryRows');
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td><select class="acc-id">${chart.map(a=>`<option value="${a.id}">${a.name}</option>`).join('')}</select></td>
+        <td><input type="number" class="d-val" value="0" oninput="validate()"></td>
+        <td><input type="number" class="c-val" value="0" oninput="validate()"></td>
+        <td><button onclick="this.parentElement.parentElement.remove();validate();">X</button></td>`;
+        tbody.appendChild(tr);
+        validate();
+    }
+    function validate() {
+        let dSum=0, cSum=0;
+        document.querySelectorAll('.d-val').forEach(i=>dSum+=Number(i.value||0));
+        document.querySelectorAll('.c-val').forEach(i=>cSum+=Number(i.value||0));
+        const diff = Math.abs(dSum-cSum);
+        document.getElementById('diffAmount').innerText = diff;
+        const status = document.getElementById('balanceStatus');
+        if(diff===0 && dSum>0){ status.innerText="الحالة: متوازن ✅"; status.style.color="green"; return true; }
+        else{ status.innerText="الحالة: غير متوازن ❌"; status.style.color="red"; return false; }
+    }
+    function postToLedger() {
+        if(!validate()) { alert("القيد غير متوازن!"); return; }
+        document.querySelectorAll('#entryRows tr').forEach(row => {
+            const id = row.querySelector('.acc-id').value;
+            const d = Number(row.querySelector('.d-val').value||0);
+            const c = Number(row.querySelector('.c-val').value||0);
+            if(!ledger[id]) ledger[id]={d:0,c:0};
+            ledger[id].d+=d; ledger[id].c+=c;
+        });
+        updateUI();
+        document.getElementById('entryRows').innerHTML=''; addNewRow(); addNewRow();
+    }
+    function updateUI() {
+        const tbody = document.getElementById('ledgerRows');
+        tbody.innerHTML = '';
+        chart.forEach(acc => {
+            const data = ledger[acc.id];
+            if(data) {
+                const bal = data.d - data.c;
+                tbody.innerHTML += `<tr><td>${acc.name}</td><td>${data.d}</td><td>${data.c}</td><td>${bal}</td></tr>`;
+            }
+        });
+    }
+    window.onload = () => { addNewRow(); addNewRow(); };
+</script>
+</body>
+</html>
